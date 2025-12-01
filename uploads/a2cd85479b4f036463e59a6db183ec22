@@ -1,0 +1,2 @@
+Shipment Created Date/Time,Shipment ID,Is Hazmat,Shipment Final Destination State,Late Pickup Date/Time,Inbound Load ID,Outbound Load ID,Outbound Load Service ID,Outbound Load TCN,Outbound Load Carrier,Outbound Load Last Stop Number,MDD,Piece Count of TCN,Outbound Load Location ID,Outbound Load Next Stop Location,Weight of TCN,Optimizer Queue ID,Shipment Service Option
+11/17/2025 14:26,610469240417663,,MI,11/18/2025 23:30,1576658,1576710,LTL,W56HZW5303H797XXX,ESTES EXPRESS LINES,NULL,24-11-2025 22:40,1,W801KK-49738,W801KK-49738-W8V4 MI ARNG MATES 1,153,228097,T1

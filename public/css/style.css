@@ -1,0 +1,167 @@
+
+        .container {
+            background: #f9f9f9;
+            border-radius: 10px;
+            padding: 30px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+        }
+        .nav-link {
+            color: #000;
+            font-weight: 700;
+            border-radius: 8px 8px 0 0;
+        }
+        .nav-link.active {
+            background: #198754 !important;
+            color: #fff !important;
+            font-weight: 700;
+            border-bottom: 5px #eaad3a solid !important;
+        }
+        .custom-file-upload {
+            position: relative;
+            display: inline-block;
+            width: 100%;
+            border: 2px dashed #ccc;
+            border-radius: 8px;
+            padding: 10px;
+            text-align: center;
+            cursor: pointer;
+            transition: 0.3s;
+            background: #f9f9f9;
+        }
+        .custom-file-upload:hover {
+            background: #eef5ff;
+            border-color: #66a3ff;
+        }
+        .custom-file-upload input[type="file"] {
+            position: absolute;
+            opacity: 0;
+            width: 100%;
+            height: 100%;
+            cursor: pointer;
+        }
+        .custom-file-upload .file-name {
+            display: block;
+            color: #555;
+            font-weight: 500;
+            /*margin-top: 8px;*/
+            font-size: 0.95rem;
+        }
+        #uploadBtn, #generateReportBtn {
+            font-size: 20px;
+            font-weight: 700;
+            padding: 10px 30px;
+        }
+        #columnList {
+            max-height: 350px;
+            overflow-y: auto;
+            background: #f9f9f9;
+            padding: 0 40px;
+            border-radius: 8px;
+            border: 1px solid #ddd;
+			font-size: 18px;
+			font-weight: 500;
+        }
+        #columnList .form-check {
+            width: 48%;
+            display: inline-block;
+            margin-bottom: 12px;
+            padding: 8px;
+            border-radius: 6px;
+            transition: 0.2s;
+        }
+        #columnList:hover {
+            background: #eef5ff;
+        }
+        .card-header h5 {
+            font-weight: 700;
+        }
+		.tab-content {
+          background: #fff;
+        }
+        .nav-tabs .nav-link:hover {
+          border-bottom: 5px #eaad3a solid;
+        }
+@media (min-width: 1200px) {
+  .container {
+    max-width: 100%;
+  }
+
+
+@media (max-width: 992px) {
+    .container {
+        width: 80%;
+        padding: 25px;
+    }
+
+    #columnList {
+        padding: 30px;
+    }
+
+    #columnList .form-check {
+        width: 100%;
+    }
+
+    #uploadBtn, 
+    #generateReportBtn {
+        font-size: 18px;
+        padding: 10px 20px;
+    }
+}
+
+@media (max-width: 768px) {
+    .container {
+        width: 95%;
+        padding: 20px;
+    }
+
+    .custom-file-upload {
+        padding: 20px;
+        font-size: 14px;
+    }
+
+    #columnList {
+        padding: 30px;
+        font-size: 18px;
+    }
+
+    .nav-link {
+        font-size: 14px;
+        padding: 10px;
+    }
+
+    #uploadBtn, 
+    #generateReportBtn {
+        width: 100%;
+        font-size: 18px;
+    }
+}
+
+
+@media (max-width: 480px) {
+    .container {
+        width: 100%;
+        padding: 15px;
+    }
+
+    h3, h5 {
+        font-size: 18px !important;
+    }
+
+    .custom-file-upload {
+        padding: 15px;
+    }
+
+    #columnList {
+        padding: 30px;
+        font-size: 16px;
+    }
+
+    .file-name {
+        font-size: 14px;
+    }
+
+    #uploadBtn, 
+    #generateReportBtn {
+        font-size: 16px;
+    }
+}

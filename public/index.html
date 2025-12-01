@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>CSV Upload & Reports</title>
+    <link rel="icon" href="/favicon.png" type="image/png">
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <link rel="stylesheet" href="/css/style.css">
+    <style>
+        /* make cells look editable */
+        td[contenteditable="true"] {
+            min-width: 80px;
+            white-space: nowrap;
+        }
+        .table-responsive {
+            overflow: auto;
+            max-height: 60vh;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <ul class="nav nav-tabs mb-4 border-0" id="mainTabs">
+		<li class="nav-item">
+            <a class="nav-link active" data-bs-toggle="tab" href="#generated">Reports</a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link" data-bs-toggle="tab" href="#upload">Upload CSV</a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link" data-bs-toggle="tab" href="#merged">Merged Data</a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link" data-bs-toggle="tab" href="#reports">Generate Reports</a>
+        </li>
+    </ul>
+
+    <div class="tab-content" id="tabContent">
+
+        <div class="tab-pane fade" id="upload">
+            <div class="card-header bg-white py-3">
+                <h3 class="mb-4 fw-bold">Upload Files</h3>
+				<small class="text-muted">Please upload two CSV files for data merging</small>
+            </div>
+            <div class="card-body">
+                 <form id="uploadForm" action="/upload" method="POST" enctype="multipart/form-data">
+                <div class="mb-3">
+                    <label class="form-label fw-bold">CSV 1</label>
+                    <div class="custom-file-upload">
+                        <input type="file" name="csv1" class="form-control" accept=".csv" required>
+                        <span class="file-name">Choose file...</span>
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-bold">CSV 2</label>
+                    <div class="custom-file-upload">
+                        <input type="file" name="csv2" class="form-control" accept=".csv" required>
+                        <span class="file-name">Choose file...</span>
+                    </div>
+                </div>
+                <div class="text-center mt-3">
+                    <button id="uploadBtn" class="btn btn-success btn-lg">Upload & Merge</button>
+                </div>
+            </form>
+            </div>
+        </div>
+
+
+        <div class="tab-pane fade" id="merged">
+            <div class="card shadow-sm border-0 mt-3">
+                <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                    <h3 class="fw-bold">Merged Data</h3>
+                    <button id="downloadMergedBtn" class="btn btn-primary btn-sm">
+                        <i class="bi bi-download"></i> Download CSV
+                    </button>
+                </div>
+
+                <div class="card-body">
+                    <div id="mergedTable">Loading...</div>
+                </div>
+            </div>
+        </div>
+
+
+        <div class="tab-pane fade" id="reports">
+            <div class="card shadow-sm border-0">
+                <div class="card-header bg-white py-3">
+				<h3 class="fw-bold">Generate Reports</h3>
+				<small class="text-muted">Select the checkboxes for data to include in the report</small>
+				</div>
+                <div class="card-body">
+                    <div id="columnList">Loading columns...</div>
+                    <div class="text-center mt-3">
+                        <button id="generateReportBtn" class="btn btn-success">
+                            <i class="bi bi-file-earmark-spreadsheet"></i> Generate Report
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+
+        <div class="tab-pane fade show active" id="generated">
+            <div class="card shadow-sm border-0 mt-3">
+                <div class="card-header bg-white py-3"><h3 class="fw-bold">Reports</h3></div>
+                <div class="card-body">
+                    <div id="generatedReportsList">Loading...</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function safeIdFromFilename(filename) {
+    return filename.replace(/[^a-zA-Z0-9-_]/g, "_");
+}
+
+document.getElementById("uploadForm").addEventListener("submit", function(e) {
+    e.preventDefault();
+    Swal.fire({
+        title: "Replace merged data?",
+        text: "This will overwrite existing merged data.",
+        icon: "warning",
+        showCancelButton: true,
+        confirmButtonText: "Yes, upload"
+    }).then(result => {
+        if (result.isConfirmed) this.submit();
+    });
+});
+
+fetch("/get-columns")
+    .then(res => res.json())
+    .then(cols => {
+        let html = "";
+        cols.forEach(col => {
+            html += `<div class="form-check">
+                        <input class="form-check-input" type="checkbox" value="${col}" id="col_${col}">
+                        <label class="form-check-label" for="col_${col}">${col}</label>
+                    </div>`;
+        });
+        document.getElementById("columnList").innerHTML = html;
+    })
+    .catch(err => {
+        console.error("Could not load columns", err);
+        document.getElementById("columnList").innerHTML = "<p>Error loading columns</p>";
+    });
+
+document.getElementById("generateReportBtn").addEventListener("click", async () => {
+    const selected = Array.from(document.querySelectorAll("#columnList input:checked")).map(cb => cb.value);
+    if (!selected.length) return Swal.fire({ icon: "warning", title: "Select columns first!" });
+
+    const { value: filename } = await Swal.fire({
+        title: "Enter report name",
+        input: "text",
+        inputPlaceholder: "e.g. MyReport",
+        showCancelButton: true,
+        inputValidator: (v) => !v ? "Enter a filename" : null
+    });
+    if (!filename) return;
+
+    fetch("/generate-report", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ columns: selected, filename })
+    })
+    .then(res => {
+        if (!res.ok) throw new Error("Server error");
+        return res.text();
+    })
+    .then(() => {
+        Swal.fire({ icon: "success", title: "Report Generated", text: `${filename}.csv created` })
+            .then(() => {
+               
+                loadGeneratedReports().then(() => {
+                    createReportTabAndShow(`${filename}.csv`);
+                });
+            });
+    })
+    .catch(err => {
+        console.error(err);
+        Swal.fire({ icon: "error", title: "Error", text: "Failed to generate report" });
+    });
+});
+
+document.querySelector('a[href="#merged"]').addEventListener("click", () => {
+    const container = document.getElementById("mergedTable");
+    container.innerHTML = "Loading...";
+    fetch("/merged-data")
+        .then(res => res.json())
+        .then(rows => {
+            if (!rows.length) return container.innerHTML = "<p>No data</p>";
+            let html = "<div class='table-responsive'><table class='table table-bordered'><thead><tr>";
+            Object.keys(rows[0]).forEach(k => html += `<th>${k}</th>`);
+            html += "</tr></thead><tbody>";
+            rows.forEach(r => {
+                html += "<tr>";
+                Object.values(r).forEach(v => html += `<td>${v ?? ""}</td>`);
+                html += "</tr>";
+            });
+            html += "</tbody></table></div>";
+            container.innerHTML = html;
+        })
+        .catch(err => { console.error(err); container.innerHTML = "<p>Error loading merged data</p>"; });
+});
+
+async function loadGeneratedReports() {
+    const list = document.getElementById("generatedReportsList");
+    list.innerHTML = "Loading...";
+    try {
+        const res = await fetch("/generated-reports");
+        const files = await res.json();
+
+        if (!files.length) {
+            list.innerHTML = "<p>No reports generated.</p>";
+            return;
+        }
+
+        let html = "<ul class='list-group'>";
+        files.forEach(f => {
+            const safeId = safeIdFromFilename(f);
+            html += `<li class='list-group-item d-flex justify-content-between align-items-center'>
+                        <div>
+                            <strong>${f}</strong>
+                            <div class="small text-muted">Click View to open in a new tab</div>
+                        </div>
+                        <div>
+                            <button class='btn btn-sm btn-secondary me-2' onclick="createReportTabAndShow('${f}')">View</button>
+                            <button class='btn btn-sm btn-warning me-2' onclick="editReport('${f}')">Edit</button>
+                            <a class='btn btn-sm btn-primary me-2' href='/download/${encodeURIComponent(f)}' target='_blank'>Download</a>
+                            <button class='btn btn-sm btn-danger' onclick="deleteReport('${f}')">Delete</button>
+                        </div>
+                    </li>`;
+        });
+        html += "</ul>";
+        list.innerHTML = html;
+    } catch (err) {
+        console.error("Error loading generated reports", err);
+        list.innerHTML = "<p>Error loading reports</p>";
+    }
+}
+
+async function createReportTabAndShow(filename) {
+   if (filename.toLowerCase() === "merged.csv") return;
+
+    const tabsUl = document.getElementById("mainTabs");
+    const tabContent = document.getElementById("tabContent");
+    const safeId = safeIdFromFilename(filename);
+    const tabId = `report_${safeId}`;
+
+    if (document.getElementById(tabId)) {
+        await loadReportIntoTab(filename, tabId);
+        const tabEl = document.querySelector(`#mainTabs a[href="#${tabId}"]`);
+        const tab = new bootstrap.Tab(tabEl);
+        tab.show();
+        return;
+    }
+
+    const li = document.createElement("li");
+    li.className = "nav-item";
+    li.innerHTML = `<a class="nav-link" data-bs-toggle="tab" href="#${tabId}">${filename} <button class="btn-close btn-close-white btn-sm ms-2" title="Close" aria-label="Close"></button></a>`;
+    tabsUl.appendChild(li);
+
+    li.querySelector(".btn-close").addEventListener("click", (ev) => {
+        ev.stopPropagation();
+
+        const anchor = li.querySelector("a");
+        const href = anchor.getAttribute("href");
+        const pane = document.querySelector(href);
+        if (pane) pane.remove();
+        li.remove();
+
+        const defaultTab = document.querySelector('#mainTabs a[href="#generated"]');
+        if (defaultTab) new bootstrap.Tab(defaultTab).show();
+    });
+
+    const pane = document.createElement("div");
+    pane.className = "tab-pane fade";
+    pane.id = tabId;
+    pane.innerHTML = `<div class="card shadow-sm border-0 mt-3">
+                        <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                            <h5 class="mb-0">${filename}</h5>
+                            <div>
+                                <button class="btn btn-sm btn-warning me-2" onclick="editReport('${filename}', true)">Edit</button>
+                                <a class="btn btn-sm btn-primary me-2" href="/download/${encodeURIComponent(filename)}" target="_blank">Download</a>
+                                <button class="btn btn-sm btn-danger" onclick="deleteReport('${filename}', true)">Delete</button>
+                            </div>
+                        </div>
+                        <div class="card-body">
+                            <div id="${tabId}_content">Loading report...</div>
+                        </div>
+                      </div>`;
+    tabContent.appendChild(pane);
+
+    await loadReportIntoTab(filename, tabId);
+    const tabEl = document.querySelector(`#mainTabs a[href="#${tabId}"]`);
+    const tab = new bootstrap.Tab(tabEl);
+    tab.show();
+}
+
+async function loadReportIntoTab(filename, tabId) {
+    const contentDiv = document.getElementById(`${tabId}_content`);
+    if (!contentDiv) return;
+    contentDiv.innerHTML = "Loading report data...";
+
+    try {
+        const res = await fetch(`/output/${encodeURIComponent(filename)}`);
+        if (!res.ok) {
+            contentDiv.innerHTML = "<p>Could not load report data.</p>";
+            return;
+        }
+        const rows = await res.json();
+        if (!rows.length) {
+            contentDiv.innerHTML = "<p>Report is empty.</p>";
+            return;
+        }
+
+        let html = "<div class='table-responsive'><table class='table table-bordered'><thead><tr>";
+        Object.keys(rows[0]).forEach(h => html += `<th>${h}</th>`);
+        html += "</tr></thead><tbody>";
+        rows.forEach(r => {
+            html += "<tr>";
+            Object.values(r).forEach(v => html += `<td>${v ?? ""}</td>`);
+            html += "</tr>";
+        });
+        html += "</tbody></table></div>";
+        contentDiv.innerHTML = html;
+    } catch (err) {
+        console.error("Error loading report data", err);
+        contentDiv.innerHTML = "<p>Error loading report data.</p>";
+    }
+}
+
+
+async function editReport(filename, openFromReportTab = false) {
+    const safeId = safeIdFromFilename(filename);
+    const tabId = `edit_${safeId}`;
+    const tabsUl = document.getElementById("mainTabs");
+    const tabContent = document.getElementById("tabContent");
+
+
+    if (document.getElementById(tabId)) {
+        const tabEl = document.querySelector(`#mainTabs a[href="#${tabId}"]`);
+        new bootstrap.Tab(tabEl).show();
+        return;
+    }
+
+   
+    const li = document.createElement("li");
+    li.className = "nav-item";
+    li.innerHTML = `<a class="nav-link" data-bs-toggle="tab" href="#${tabId}">Edit: ${filename} <button class="btn-close btn-close-white btn-sm ms-2" title="Close" aria-label="Close"></button></a>`;
+    tabsUl.appendChild(li);
+
+    li.querySelector(".btn-close").addEventListener("click", () => {
+        const pane = document.getElementById(tabId);
+        if (pane) pane.remove();
+        li.remove();
+    });
+
+    const pane = document.createElement("div");
+    pane.className = "tab-pane fade";
+    pane.id = tabId;
+    pane.innerHTML = `<div class="card shadow-sm border-0 mt-3">
+                        <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                            <h5 class="mb-0">Edit: ${filename}</h5>
+                            <div>
+                                <button class="btn btn-success btn-sm me-2" id="${tabId}_saveBtn">Save Changes</button>
+                                <a class="btn btn-sm btn-primary me-2" href="/download/${encodeURIComponent(filename)}" target="_blank">Download</a>
+                                <button class="btn btn-sm btn-danger" onclick="deleteReport('${filename}', true)">Delete</button>
+                            </div>
+                        </div>
+                        <div class="card-body">
+                            <div id="${tabId}_editArea">Loading...</div>
+                        </div>
+                      </div>`;
+    tabContent.appendChild(pane);
+
+    
+    const tabEl = document.querySelector(`#mainTabs a[href="#${tabId}"]`);
+    new bootstrap.Tab(tabEl).show();
+
+    
+    const res = await fetch(`/output/${encodeURIComponent(filename)}`);
+    if (!res.ok) {
+        document.getElementById(`${tabId}_editArea`).innerHTML = "<p>Could not load report.</p>";
+        return;
+    }
+    const rows = await res.json();
+    if (!rows || !rows.length) {
+        document.getElementById(`${tabId}_editArea`).innerHTML = "<p>Report is empty.</p>";
+        return;
+    }
+
+    
+    let html = `<div class='table-responsive'><table class='table table-bordered' id='${tabId}_table'>`;
+ 
+    html += "<thead><tr>";
+    const headers = Object.keys(rows[0]);
+    headers.forEach(h => html += `<th>${h}</th>`);
+    html += "</tr></thead><tbody>";
+  
+    rows.forEach(r => {
+        html += "<tr>";
+        headers.forEach(h => {
+            const cell = r[h] ?? "";
+          
+            html += `<td contenteditable="true">${escapeHtml(cell)}</td>`;
+        });
+        html += "</tr>";
+    });
+    html += "</tbody></table></div>";
+    document.getElementById(`${tabId}_editArea`).innerHTML = html;
+
+
+    document.getElementById(`${tabId}_saveBtn`).addEventListener("click", () => {
+        saveEditedReport(filename, tabId);
+    });
+
+
+    const table = document.getElementById(`${tabId}_table`);
+    table.addEventListener("dblclick", (ev) => {
+      
+        const tr = ev.target.closest("tr");
+        if (!tr) return;
+        const tbody = table.querySelector("tbody");
+        const newRow = document.createElement("tr");
+        headers.forEach(() => newRow.innerHTML += `<td contenteditable="true"></td>`);
+        tbody.insertBefore(newRow, tr.nextSibling);
+    });
+}
+
+async function saveEditedReport(filename, tabId) {
+    try {
+        const table = document.getElementById(`${tabId}_table`);
+        if (!table) {
+            return Swal.fire("Error", "No table found to save", "error");
+        }
+
+        const headers = [...table.querySelectorAll("thead th")].map(th => th.innerText.trim());
+        const rows = [];
+
+        table.querySelectorAll("tbody tr").forEach(tr => {
+            const cells = [...tr.querySelectorAll("td")].map(td => td.innerText.replace(/\u00A0/g, " ").trim());
+            if (cells.every(c => c === "")) return;
+            const obj = {};
+            headers.forEach((h, i) => obj[h] = cells[i] ?? "");
+            rows.push(obj);
+        });
+
+        const res = await fetch(`/save-report/${encodeURIComponent(filename)}`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(rows)
+        });
+
+        if (!res.ok) {
+            const text = await res.text().catch(()=>"");
+            console.error("Save failed:", text);
+            return Swal.fire("Error", "Failed to save report", "error");
+        }
+
+        Swal.fire("Saved", "Report updated successfully", "success");
+
+        
+        await loadGeneratedReports();
+
+        
+        const safeId = safeIdFromFilename(filename);
+        const reportTabId = `report_${safeId}`;
+        if (document.getElementById(reportTabId)) {
+            await loadReportIntoTab(filename, reportTabId);
+        }
+
+        
+        const editTabEl = document.querySelector(`#mainTabs a[href="#${tabId}"]`);
+        if (editTabEl) {
+            const li = editTabEl.parentElement;
+            if (li) li.remove();
+            const pane = document.getElementById(tabId);
+            if (pane) pane.remove();
+
+            
+            const genTab = document.querySelector('#mainTabs a[href="#generated"]');
+            if (genTab) new bootstrap.Tab(genTab).show();
+        }
+
+    } catch (err) {
+        console.error("Error saving edited report", err);
+        Swal.fire("Error", "Failed to save report", "error");
+    }
+}
+
+
+function deleteReport(filename, removeTabIfPresent=false) {
+    Swal.fire({
+        title: "Delete report?",
+        text: `Permanently delete "${filename}"?`,
+        icon: "warning",
+        showCancelButton: true,
+        confirmButtonText: "Delete",
+        confirmButtonColor: "#d33"
+    }).then(async (result) => {
+        if (!result.isConfirmed) return;
+        try {
+            const res = await fetch(`/delete-report/${encodeURIComponent(filename)}`, { method: "DELETE" });
+            if (!res.ok) throw new Error("Delete failed");
+            const msg = await res.text();
+            Swal.fire("Deleted", msg, "success");
+            await loadGeneratedReports();
+
+            if (removeTabIfPresent) {
+                const sid = safeIdFromFilename(filename);
+                const id = `report_${sid}`;
+                const pane = document.getElementById(id);
+                if (pane) pane.remove();
+
+                const tabLink = document.querySelector(`#mainTabs a[href="#${id}"]`);
+                if (tabLink && tabLink.parentElement) tabLink.parentElement.remove();
+
+                const genTab = document.querySelector('#mainTabs a[href="#generated"]');
+                if (genTab) new bootstrap.Tab(genTab).show();
+            } else {
+                const sid = safeIdFromFilename(filename);
+                const id = `report_${sid}`;
+                const pane = document.getElementById(id);
+                if (pane) {
+                    pane.remove();
+                    const tabLink = document.querySelector(`#mainTabs a[href="#${id}"]`);
+                    if (tabLink && tabLink.parentElement) tabLink.parentElement.remove();
+                }
+            }
+        } catch (err) {
+            console.error(err);
+            Swal.fire("Error", "Failed to delete report", "error");
+        }
+    });
+}
+
+document.addEventListener("DOMContentLoaded", function () {
+    const btn = document.getElementById("downloadMergedBtn");
+    if (btn) {
+        btn.addEventListener("click", () => {
+            window.location.href = "/download-merged";
+        });
+    }
+});
+
+document.addEventListener("DOMContentLoaded", async () => {
+    await loadGeneratedReports();
+
+    try {
+        const res = await fetch("/generated-reports");
+        const files = await res.json();
+        files.forEach(f => {
+
+            const safeId = safeIdFromFilename(f);
+            const tabId = `report_${safeId}`;
+            if (!document.getElementById(tabId)) {
+
+                const tabsUl = document.getElementById("mainTabs");
+                const li = document.createElement("li");
+                li.className = "nav-item";
+                li.innerHTML = `<a class="nav-link" data-bs-toggle="tab" href="#${tabId}">${f} <button class="btn-close btn-close-white btn-sm ms-2" title="Close" aria-label="Close"></button></a>`;
+                tabsUl.appendChild(li);
+
+                li.querySelector(".btn-close").addEventListener("click", (ev) => {
+                    ev.stopPropagation();
+                    const anchor = li.querySelector("a");
+                    const href = anchor.getAttribute("href");
+                    const pane = document.querySelector(href);
+                    if (pane) pane.remove();
+                    li.remove();
+                });
+
+                const pane = document.createElement("div");
+                pane.className = "tab-pane fade";
+                pane.id = tabId;
+                pane.innerHTML = `<div class="card shadow-sm border-0 mt-3">
+                                    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                                        <h5 class="mb-0">${f}</h5>
+                                        <div>
+                                            <button class="btn btn-sm btn-warning me-2" onclick="editReport('${f}', true)">Edit</button>
+                                            <a class="btn btn-sm btn-primary me-2" href="/download/${encodeURIComponent(f)}" target="_blank">Download</a>
+                                            <button class="btn btn-sm btn-danger" onclick="deleteReport('${f}', true)">Delete</button>
+                                        </div>
+                                    </div>
+                                    <div class="card-body">
+                                        <div id="${tabId}_content">Click "View" from <b>Reports tab</b> to load data here.</div>
+                                    </div>
+                                  </div>`;
+                document.getElementById("tabContent").appendChild(pane);
+            }
+        });
+    } catch (err) {
+        console.error("Error creating initial report tabs", err);
+    }
+});
+
+
+function escapeHtml(unsafe) {
+    if (unsafe === null || unsafe === undefined) return "";
+    return String(unsafe)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+}
+</script>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
